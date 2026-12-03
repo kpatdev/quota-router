@@ -941,3 +941,20 @@ func TestStaleCPACooldownAppearsInSkipReasons(t *testing.T) {
 		})
 	}
 }
+
+func TestPassiveHeaderForEndedWindowKeepsConfirmedReset(t *testing.T) {
+	h := newHarness(t)
+	h.roster("claude", "A", "B")
+	h.poll("A", weekly(60, 48*time.Hour), fiveHour(67, time.Minute))
+	h.poll("B", weekly(10, 96*time.Hour), fiveHour(10, 3*time.Hour))
+	ended := strconv.FormatInt(h.now.Add(time.Minute).Unix(), 10)
+	h.advance(90 * time.Second)
+	h.poll("A", weekly(60, 48*time.Hour), fiveHour(0, 5*time.Hour))
+	h.advance(4 * time.Second)
+	h.observe("claude", "m", "A", nil, 200, http.Header{
+		"Anthropic-Ratelimit-Unified-5h-Status":      {"allowed"},
+		"Anthropic-Ratelimit-Unified-5h-Utilization": {"0.68"},
+		"Anthropic-Ratelimit-Unified-5h-Reset":       {ended},
+	})
+	expect(t, h.pick("claude", "m", claudeSession("s"), "A", "B"), OutcomeNewSession, "A")
+}
