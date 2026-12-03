@@ -365,16 +365,16 @@ func (r *Router) Observe(o Outcome) {
 	} else {
 		observed = quota.ParseCodexHeaders(o.Headers, now)
 	}
-	if !r.cfg.PassiveQuota {
-		// Failure evidence still counts: keep only windows the provider rejected.
-		kept := observed[:0]
-		for _, w := range observed {
-			if w.Rejected {
-				kept = append(kept, w)
-			}
+	// Failure evidence always counts. Other headers count only with passive quota
+	// on and only for a window that has not ended: an ended window says nothing
+	// about the current one and would undo a reset a poll already confirmed.
+	kept := observed[:0]
+	for _, w := range observed {
+		if w.Rejected || (r.cfg.PassiveQuota && (w.ResetsAt == nil || w.ResetsAt.After(now))) {
+			kept = append(kept, w)
 		}
-		observed = kept
 	}
+	observed = kept
 	if len(observed) > 0 {
 		a.PassiveAt = r.now()
 		a.Snapshot.Provider = provider
