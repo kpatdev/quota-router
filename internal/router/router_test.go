@@ -941,3 +941,38 @@ func TestStaleCPACooldownAppearsInSkipReasons(t *testing.T) {
 		})
 	}
 }
+
+func TestPassiveHeaderForEndedWindowKeepsConfirmedReset(t *testing.T) {
+	h := newHarness(t)
+	h.roster("claude", "A", "B")
+	h.poll("A", weekly(60, 48*time.Hour), fiveHour(67, time.Minute))
+	h.poll("B", weekly(10, 96*time.Hour), fiveHour(10, 3*time.Hour))
+	ended := strconv.FormatInt(h.now.Add(time.Minute).Unix(), 10)
+	h.advance(90 * time.Second)
+	h.poll("A", weekly(60, 48*time.Hour), fiveHour(0, 5*time.Hour))
+	h.advance(4 * time.Second)
+	h.observe("claude", "m", "A", nil, 200, http.Header{
+		"Anthropic-Ratelimit-Unified-5h-Status":      {"allowed"},
+		"Anthropic-Ratelimit-Unified-5h-Utilization": {"0.68"},
+		"Anthropic-Ratelimit-Unified-5h-Reset":       {ended},
+	})
+	expect(t, h.pick("claude", "m", claudeSession("s"), "A", "B"), OutcomeNewSession, "A")
+}
+
+func TestCodex429WithEndedWindowHonorsRetryAfter(t *testing.T) {
+	h := newHarness(t)
+	h.roster("codex", "A", "B")
+	h.poll("A", weekly(10, 10*time.Hour), fiveHour(0, 5*time.Hour))
+	h.poll("B", weekly(10, 20*time.Hour))
+	s := codexSession("c")
+	expect(t, h.pick("codex", "gpt-5.5", s, "A", "B"), OutcomeNewSession, "A")
+	h.observe("codex", "gpt-5.5", "A", s, 429, http.Header{
+		"X-Codex-Primary-Used-Percent":        {"100"},
+		"X-Codex-Primary-Window-Minutes":      {"300"},
+		"X-Codex-Primary-Reset-After-Seconds": {"0"},
+		"Retry-After":                         {"30"},
+	})
+	expect(t, h.pick("codex", "gpt-5.5", s, "A", "B"), OutcomeFailover, "B")
+	h.advance(31 * time.Second)
+	expect(t, h.pick("codex", "gpt-5.5", s, "A", "B"), OutcomeAffinity, "A")
+}
