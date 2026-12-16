@@ -397,12 +397,12 @@ func (r *Router) Observe(o Outcome) {
 	} else {
 		h.LastFailureAt = now
 		h.LastStatus = o.Status
-		r.classifyFailure(a, o, now)
+		r.classifyFailure(a, o, now, observed)
 	}
 	r.learnLocked(o, provider, now)
 }
 
-func (r *Router) classifyFailure(a *account, o Outcome, now time.Time) {
+func (r *Router) classifyFailure(a *account, o Outcome, now time.Time, observed []quota.Window) {
 	h := &a.Health
 	switch {
 	case o.Status == 401 || o.Status == 403:
@@ -424,8 +424,14 @@ func (r *Router) classifyFailure(a *account, o Outcome, now time.Time) {
 				r.blockModel(a, o.Model, until)
 				return
 			}
-		} else if anyFull(quota.ParseCodexHeaders(o.Headers, now)) {
-			return
+		} else {
+			if !r.cfg.PassiveQuota {
+				// Keep the existing classification when passive quota is disabled.
+				observed = quota.ParseCodexHeaders(o.Headers, now)
+			}
+			if anyFull(observed) {
+				return
+			}
 		}
 		if retry == 0 {
 			retry = defaultRateLimit

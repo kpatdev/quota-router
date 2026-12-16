@@ -958,3 +958,21 @@ func TestPassiveHeaderForEndedWindowKeepsConfirmedReset(t *testing.T) {
 	})
 	expect(t, h.pick("claude", "m", claudeSession("s"), "A", "B"), OutcomeNewSession, "A")
 }
+
+func TestCodex429WithEndedWindowHonorsRetryAfter(t *testing.T) {
+	h := newHarness(t)
+	h.roster("codex", "A", "B")
+	h.poll("A", weekly(10, 10*time.Hour), fiveHour(0, 5*time.Hour))
+	h.poll("B", weekly(10, 20*time.Hour))
+	s := codexSession("c")
+	expect(t, h.pick("codex", "gpt-5.5", s, "A", "B"), OutcomeNewSession, "A")
+	h.observe("codex", "gpt-5.5", "A", s, 429, http.Header{
+		"X-Codex-Primary-Used-Percent":        {"100"},
+		"X-Codex-Primary-Window-Minutes":      {"300"},
+		"X-Codex-Primary-Reset-After-Seconds": {"0"},
+		"Retry-After":                         {"30"},
+	})
+	expect(t, h.pick("codex", "gpt-5.5", s, "A", "B"), OutcomeFailover, "B")
+	h.advance(31 * time.Second)
+	expect(t, h.pick("codex", "gpt-5.5", s, "A", "B"), OutcomeAffinity, "A")
+}
