@@ -101,7 +101,7 @@ host-test: cpa
 ifeq ($(TARGET_OS),darwin)
 	python3 tests/host_smoke.py dist/cpa/$(CPA_ASSET) dist/cpa/checksums-$(CPA_VERSION).txt $(LIB)
 else ifeq ($(TARGET_OS),linux)
-	$(call docker,$(TARGET_ARCH)) --cpus 1 --memory 384m --memory-swap 384m $(ISOLATED) $(IMAGE) python3 tests/host_smoke.py dist/cpa/$(CPA_ASSET) dist/cpa/checksums-$(CPA_VERSION).txt $(LIB)
+	$(call docker,$(TARGET_ARCH)) --cpus 1 --memory 384m --memory-swap 384m $(ISOLATED) -e CPA_TEST_CODEX_MODEL $(IMAGE) python3 tests/host_smoke.py dist/cpa/$(CPA_ASSET) dist/cpa/checksums-$(CPA_VERSION).txt $(LIB)
 else
 	$(error host-test needs a linux or darwin TARGET)
 endif

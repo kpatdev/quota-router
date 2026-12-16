@@ -283,6 +283,7 @@ python3 tests/docker_persistence.py <lib.so> # official Docker image persistence
 ```
 
 - Build and test targets take `TARGET`: `linux_amd64` (default), `linux_arm64`, `darwin_amd64`, `darwin_arm64`, or `windows_amd64`. Linux and Windows builds run in a pinned Docker image; macOS builds need a macOS host. `CPA_VERSION` selects the CPA release the host tests download (default 8.0.27); checksums are verified.
+- If the host catalog no longer includes `gpt-5.5`, select a supported Codex model with `make host-test CPA_VERSION=8.1.25 CPA_TEST_CODEX_MODEL=gpt-6.3-astra`. The default remains `gpt-5.5`.
 - All integration tests use synthetic credentials and local TLS fixtures with networking disabled; they never contact real providers. `make demo` and the dashboard screenshots (`cd web && node scripts/screenshots.mjs`) use the same fixtures.
 - Design: [spec](docs/spec/quota-session-scheduler.md), [architecture](docs/architecture.md), [ADRs](docs/adr), [glossary](GLOSSARY.md).
 
