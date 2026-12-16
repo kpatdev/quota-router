@@ -1,10 +1,16 @@
 # Changelog
 
-## Unreleased
+## 1.1.1 (2026-12-16)
 
 ### Fixed
 
 - A response header that still describes an ended window no longer undoes a reset the post-reset poll already confirmed. Claude can send the old five-hour reset time for a few seconds after the reset. The account was then skipped as `five_hour_reset_passed` until the next regular poll, and new sessions went to other accounts.
+
+- Codex 429 responses still honor `Retry-After` when their only quota headers describe a window that has already ended.
+
+### Tests
+
+- The host smoke test can select a supported Codex model on newer CLIProxyAPI releases. The default remains `gpt-5.5`.
 
 ## 1.1.0 (2026-10-20)
 
